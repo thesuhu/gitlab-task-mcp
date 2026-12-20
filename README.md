@@ -8,9 +8,26 @@ Connect your MCP client to GitLab to browse projects, manage issues, import chec
 
 ## Quick start
 
-These steps use macOS Terminal. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git (`xcode-select --install` on macOS if needed), then open a new Terminal window. You also need an MCP client that supports stdio; uv installs Python 3.12 if needed. For Windows, follow the [PowerShell setup](docs/configuration.md#windows-powershell).
+These steps use macOS Terminal and a standalone installation. For Windows, follow the [PowerShell setup](docs/configuration.md#windows-powershell).
 
-### 1. Install standalone
+### 1. Prerequisites
+
+You need an MCP client with stdio support, Git, and [uv](https://docs.astral.sh/uv/getting-started/installation/). If uv is not installed:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Follow the installer's PATH instructions or open a new Terminal, then verify:
+
+```sh
+uv --version
+git --version
+```
+
+If Git is unavailable, install Apple's Command Line Tools with `xcode-select --install` and wait for installation to finish. A separate Python installation is unnecessary; uv downloads Python 3.12 if needed.
+
+### 2. Install standalone
 
 Install into an isolated tool environment without cloning the repository:
 
@@ -21,46 +38,133 @@ uv tool dir --bin
 printf '%s\n' "$HOME"
 ```
 
-Keep the printed uv path, tool executable directory, and home directory for step 3. No source checkout is needed. [Release packages and pinned installs](docs/configuration.md#installation-options) are alternatives.
+`uv tool dir --bin` locates the directory containing the `gitlab-task-mcp` executable. Keep that directory, the uv path, and your home directory for step 4. **No manual clone or persistent repository checkout is required.** [Release packages and pinned installs](docs/configuration.md#installation-options) are alternatives.
 
-### 2. Configure GitLab
+### 3. Configure GitLab
 
-Create `~/.config/gitlab-task-mcp/gitlab-task-mcp.env` with a blank token. This keeps an existing file intact and sets directory permissions to `700` and file permissions to `600`:
+Create a private environment file outside any repository. These commands preserve an existing file, restrict the directory to `700`, and the file to `600` (only your account can read/write it):
 
 ```sh
-(
-  umask 077
-  mkdir -p "$HOME/.config/gitlab-task-mcp"
-  chmod 700 "$HOME/.config/gitlab-task-mcp"
-  if [ ! -e "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env" ]; then
-    cat > "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env" <<'EOF'
-GITLAB_BASE_URL=https://gitlab.com
-GITLAB_TOKEN=
-EOF
-  fi
-  chmod 600 "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"
-)
+mkdir -p "$HOME/.config/gitlab-task-mcp"
+chmod 700 "$HOME/.config/gitlab-task-mcp"
+(umask 077; touch "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env")
+chmod 600 "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"
 nano "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"
 ```
 
-Set `GITLAB_TOKEN` in the editor. In nano, save with **Ctrl+O**, **Enter**, then exit with **Ctrl+X**. Use `read_api` for read-only access or `api` for writes, plus the appropriate project permissions. See [GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/). Keep the file private and outside version control.
+For a new file, enter:
 
-For Self-Managed, use your instance URL, such as `https://gitlab.example.com`, without a project path or `/api/v4`. [Optional environment settings](docs/configuration.md#environment) belong in the same file.
+```dotenv
+GITLAB_BASE_URL=https://gitlab.com
+GITLAB_TOKEN=
+GITLAB_ALLOW_HTTP=false
+```
 
-### 3. Connect your MCP client
+Fill in `GITLAB_TOKEN` locally in the editor. In nano, save with **Ctrl+O**, **Enter**, then exit with **Ctrl+X**. Do not paste tokens into chat, shell commands, or MCP configuration.
 
-Choose your client below: configuration formats and file locations differ. Use **user/global configuration** to make the server available across projects; **workspace configuration** applies only to that project.
+- **`GITLAB_BASE_URL` is required:** use `https://gitlab.com` or an instance root such as `https://gitlab.example.com`. Keep any installation prefix; omit project paths, `.git`, `/api/v4`, URL credentials, query strings, and fragments.
+- **`GITLAB_TOKEN` is required:** use `read_api` for read-only access or `api` for writes, plus the appropriate project permissions. See [token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/).
+- **`GITLAB_ALLOW_HTTP` is optional and defaults to `false`.** For an HTTP-only instance, explicitly change these settings in the same private file:
 
-| Client | Open the configuration in the client | Setup guide |
-| --- | --- | --- |
-| Codex CLI / IDE extension | IDE gear → **Codex Settings → Open config.toml** | [Codex: TOML, paths, and scopes](docs/configuration.md#codex) |
-| Claude Desktop | **Settings → Developer → Edit Config** | [Claude Desktop: JSON and OS paths](docs/configuration.md#claude-desktop) |
-| VS Code with GitHub Copilot | Command Palette → **Chat: Open Customizations → MCP Servers** | [VS Code: current and legacy formats](docs/configuration.md#vs-code) |
-| Cursor IDE | **File → Open File…** / **Open…**, then open the user/global MCP file | [Cursor: JSON, paths, and scopes](docs/configuration.md#cursor) |
+  ```dotenv
+  GITLAB_BASE_URL=http://gitlab.example.com:8080
+  GITLAB_ALLOW_HTTP=true
+  ```
 
-Follow the matching guide for the exact macOS, Windows, or Linux configuration file and a client-specific example. Use the executable paths from step 1 and the private environment file from step 2; keep tokens out of the client configuration. All examples launch this server over stdio through uv's environment-file wrapper.
+  **Security warning:** HTTP sends the access token without encryption. Enable it only if you explicitly accept that risk; prefer HTTPS. HTTPS certificate verification remains enabled.
 
-Save, restart or reload the client/server, then ask it to call `check_connection` and list your projects. Discovering tools alone does not verify GitLab authentication.
+The server reads process environment variables. The uv wrapper below loads the private file; inherited variables override file values. [Timeout and logging settings](docs/configuration.md#environment) are optional.
+
+### 4. Connect your MCP client
+
+Use the matching **user/global** file below to make the server available across projects. Create the file and parent directory if needed. Merge the entry into any existing configuration; do not replace other servers or settings.
+
+| Client | macOS user/global configuration |
+| --- | --- |
+| [Codex CLI / IDE extension](docs/configuration.md#codex) | `~/.codex/config.toml` (TOML) |
+| [Claude Desktop](docs/configuration.md#claude-desktop) | `~/Library/Application Support/Claude/claude_desktop_config.json` (JSON) |
+| [Cursor IDE](docs/configuration.md#cursor) | `~/.cursor/mcp.json` (JSON) |
+| [VS Code, current GitHub Copilot](docs/configuration.md#vs-code) | `~/.copilot/mcp-config.json` (JSON) |
+
+All examples use server ID **`gitlab_task_mcp`**. Replace `/Users/<username>` with your home directory from step 2, and use your discovered uv and server executable paths. Use absolute paths in JSON/TOML; do not rely on `~` or `$HOME` expansion inside configuration values. These launches work without a repository checkout.
+
+**Codex:** open **Codex Settings → Open config.toml**, or edit the file above:
+
+```toml
+[mcp_servers.gitlab_task_mcp]
+command = "/Users/<username>/.local/bin/uv"
+args = [
+  "run", "--no-project",
+  "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+  "/Users/<username>/.local/bin/gitlab-task-mcp"
+]
+```
+
+**Claude Desktop and Cursor:** use this JSON in the corresponding file. Claude Desktop opens its file through **Settings → Developer → Edit Config**.
+
+```json
+{
+  "mcpServers": {
+    "gitlab_task_mcp": {
+      "command": "/Users/<username>/.local/bin/uv",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
+      ]
+    }
+  }
+}
+```
+
+**VS Code, current GitHub Copilot:** choose **Chat: Open Customizations → MCP Servers → Add Server → Command (stdio) → Global → Copilot Global**, or edit its JSON file:
+
+```json
+{
+  "mcpServers": {
+    "gitlab_task_mcp": {
+      "type": "stdio",
+      "command": "/Users/<username>/.local/bin/uv",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
+      ],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Older editor-managed VS Code configurations use a different `servers` format; follow the [legacy configuration guide](docs/configuration.md#existing-editor-managed-local-configurations) instead of mixing formats. See the [full client guide](docs/configuration.md#mcp-clients-and-transport) for other OS paths, profiles, and overrides.
+
+**Save and restart Codex CLI or reload the Codex IDE extension, then start a new session.** For other clients, restart/reload the server or app. Repeat this after changing the environment file; an existing process keeps its old environment.
+
+### 5. Verify the installation
+
+Ask your MCP client, in order:
+
+> Check whether the gitlab_task_mcp MCP server is available and list its tools. Do not modify GitLab.
+
+Expect 13 tools, including `check_connection` and `list_projects`. Discovery alone does not verify GitLab authentication.
+
+> Call check_connection on gitlab_task_mcp and report whether authentication succeeds.
+
+A successful response includes `authenticated=true`, a `user` object, and `error=null`, with no MCP tool error. If this fails, use the error code below; do not share your token.
+
+> Use list_projects on gitlab_task_mcp to list my accessible GitLab projects, including IDs and namespace paths. Follow pagination if needed.
+
+The tool lists account-membership projects; results depend on token reach and project permissions. An empty list is possible even when authentication succeeds.
+
+### 6. Basic troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| MCP server or tool unavailable | Confirm the client-specific file/format, server ID, and absolute executable paths. Recheck `uv tool dir --bin`, enable/trust the server when prompted, then restart/reload Codex or your client. Codex CLI users can inspect `codex mcp list` and `/mcp`. |
+| `CONFIG_ERROR` naming `GITLAB_BASE_URL` | Confirm `--env-file` points to your private file and the URL includes its scheme and instance root. HTTP requires `GITLAB_ALLOW_HTTP=true`; check inherited variables and restart the server after edits. |
+| `AUTH_FAILED` or `FORBIDDEN` | Check token expiration, API scope, project permissions, and token reach. Correct the private file locally and restart the server; do not paste the token into chat. |
+
+See [detailed troubleshooting](docs/configuration.md#troubleshooting) for connection, certificate, redirect, rate-limit, and other errors. Inspect server logs without printing the environment file.
 
 ## What you can do
 
@@ -97,4 +201,4 @@ The server uses GitLab REST API v4 and access-token authentication. Available fe
 
 ## License
 
-[MIT](LICENSE) © 2026 thesuhu.
+[MIT](LICENSE).

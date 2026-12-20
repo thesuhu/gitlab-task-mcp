@@ -70,6 +70,8 @@ Choose the example for your client and configuration scope. **User/global** conf
 
 Merge the server entry into an existing configuration instead of replacing other settings or servers. Keep the environment file outside the workspace and leave credentials out of JSON/TOML. The common launch command uses uv to read that private file and start the installed server over stdio; the surrounding configuration is client-specific.
 
+All examples use `gitlab_task_mcp` as the configuration ID and `gitlab-task-mcp` as the executable name.
+
 ### Shared launch paths
 
 The client examples use macOS paths. Replace `<username>` and use the executable locations discovered during installation. For Windows or Linux, replace **all three** launch paths using the appropriate row:
@@ -123,7 +125,7 @@ This manual Desktop setup is user-wide, with no workspace configuration file to 
 ```json
 {
   "mcpServers": {
-    "gitlab-task-mcp": {
+    "gitlab_task_mcp": {
       "command": "/Users/<username>/.local/bin/uv",
       "args": [
         "run", "--no-project",
@@ -156,7 +158,7 @@ The current Copilot format uses `mcpServers`, including `type` and the selected 
 ```json
 {
   "mcpServers": {
-    "gitlab-task-mcp": {
+    "gitlab_task_mcp": {
       "type": "stdio",
       "command": "/Users/<username>/.local/bin/uv",
       "args": [
@@ -187,7 +189,7 @@ Workspace scope uses `<workspace>/.vscode/mcp.json` (Windows: `<workspace>\.vsco
 ```json
 {
   "servers": {
-    "gitlab-task-mcp": {
+    "gitlab_task_mcp": {
       "type": "stdio",
       "command": "/Users/<username>/.local/bin/uv",
       "args": [
@@ -217,7 +219,7 @@ In the editor, use **File → Open File… / Open…** to open the user file fro
 ```json
 {
   "mcpServers": {
-    "gitlab-task-mcp": {
+    "gitlab_task_mcp": {
       "type": "stdio",
       "command": "/Users/<username>/.local/bin/uv",
       "args": [
