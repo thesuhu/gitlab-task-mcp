@@ -8,7 +8,7 @@ Connect your MCP client to GitLab to browse projects, manage issues, import chec
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Python 3.12+, Git, and an MCP client that supports stdio. uv can install Python if needed.
+These steps use macOS Terminal. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git (`xcode-select --install` on macOS if needed), then open a new Terminal window. You also need an MCP client that supports stdio; uv installs Python 3.12 if needed. For Windows, follow the [PowerShell setup](docs/configuration.md#windows-powershell).
 
 ### 1. Install standalone
 
@@ -16,50 +16,57 @@ Install into an isolated tool environment without cloning the repository:
 
 ```sh
 uv tool install --python 3.12 git+https://github.com/thesuhu/gitlab-task-mcp.git
+command -v uv
 uv tool dir --bin
+printf '%s\n' "$HOME"
 ```
 
-Use the executable directory printed by the second command when configuring your client. Once a release is published, you can also download its wheel or sdist from [GitHub Releases](https://github.com/thesuhu/gitlab-task-mcp/releases) and install it directly:
-
-```sh
-uv tool install --python 3.12 /path/to/gitlab_task_mcp-0.1.0-py3-none-any.whl
-```
-
-For a source archive, use the corresponding `.tar.gz` path. See [installation options](docs/configuration.md#installation-options) for pinned revisions and locked source installs.
+Keep the printed uv path, tool executable directory, and home directory for step 3. No source checkout is needed. [Release packages and pinned installs](docs/configuration.md#installation-options) are alternatives.
 
 ### 2. Configure GitLab
 
-Create a private environment file, for example `gitlab-task-mcp.env`:
+Create `~/.config/gitlab-task-mcp/gitlab-task-mcp.env` with a blank token. This keeps an existing file intact and sets directory permissions to `700` and file permissions to `600`:
 
-```dotenv
+```sh
+(
+  umask 077
+  mkdir -p "$HOME/.config/gitlab-task-mcp"
+  chmod 700 "$HOME/.config/gitlab-task-mcp"
+  if [ ! -e "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env" ]; then
+    cat > "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env" <<'EOF'
 GITLAB_BASE_URL=https://gitlab.com
 GITLAB_TOKEN=
+EOF
+  fi
+  chmod 600 "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"
+)
+nano "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"
 ```
 
-Set `GITLAB_TOKEN` in that file using your editor or secret manager. Use an access token with `read_api` for read-only access or `api` for issue creation, updates, and imports, plus the appropriate project permissions. See [GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/).
+Set `GITLAB_TOKEN` in the editor. In nano, save with **Ctrl+O**, **Enter**, then exit with **Ctrl+X**. Use `read_api` for read-only access or `api` for writes, plus the appropriate project permissions. See [GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/). Keep the file private and outside version control.
 
-For Self-Managed, replace the base URL with your instance URL, such as `https://gitlab.example.com`. Do not append a project path or `/api/v4`. Keep the file outside version control and restrict its permissions (`chmod 600 gitlab-task-mcp.env` on macOS/Linux).
+For Self-Managed, use your instance URL, such as `https://gitlab.example.com`, without a project path or `/api/v4`. [Optional environment settings](docs/configuration.md#environment) belong in the same file.
 
 ### 3. Connect your MCP client
 
-Add a server entry to your client's MCP configuration. This example uses the common `mcpServers` JSON format:
+Add a server entry to your client's MCP configuration. This JSON example uses default macOS executable locations; replace `/Users/<username>` with the home directory from step 1. If the printed executable locations differ, use those instead:
 
 ```json
 {
   "mcpServers": {
     "gitlab-task-mcp": {
-      "command": "/path/to/uv",
+      "command": "/Users/<username>/.local/bin/uv",
       "args": [
         "run", "--no-project",
-        "--env-file", "/path/to/gitlab-task-mcp.env",
-        "/path/to/bin/gitlab-task-mcp"
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
       ]
     }
   }
 }
 ```
 
-Replace the paths with your uv executable, environment file, and installed server executable. The client starts the server over stdio; no listening port is required. The uv wrapper loads the environment file without requiring a source checkout. Client-specific formats and environment-based setup are covered in [configuration](docs/configuration.md).
+Use absolute paths; do not put `~` or `$HOME` in the JSON paths. The client starts the server over stdio, and uv loads the private environment file. No listening port or checkout is required. See [client-specific configuration](docs/configuration.md#mcp-clients-and-transport), including Codex TOML.
 
 Restart or reload the client, then ask it to call `check_connection` and list your projects.
 

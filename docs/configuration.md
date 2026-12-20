@@ -24,10 +24,27 @@ Tool installs resolve dependencies from package metadata. To use the exact versi
 git clone https://github.com/thesuhu/gitlab-task-mcp.git
 cd gitlab-task-mcp
 uv sync --locked --no-dev --python 3.12
-uv run --locked --no-dev --python 3.12 --env-file /path/to/gitlab-task-mcp.env gitlab-task-mcp
+uv run --locked --no-dev --python 3.12 --env-file "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env" gitlab-task-mcp
 ```
 
 In this mode, the checkout must remain available to the MCP client. An entry point started in a terminal waits for MCP input; it does not display a web interface.
+
+## macOS paths and permissions
+
+The [quick start](../README.md#quick-start) creates the private environment file at `~/.config/gitlab-task-mcp/gitlab-task-mcp.env`, outside any repository, without replacing an existing file. The directory is restricted to your account (`700`), and the file is readable and writable only by your account (`600`). To inspect permissions without displaying its contents:
+
+```sh
+ls -ld "$HOME/.config/gitlab-task-mcp"
+ls -l "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"
+```
+
+The expected permission prefixes are `drwx------` and `-rw-------`. Edit the file with `nano "$HOME/.config/gitlab-task-mcp/gitlab-task-mcp.env"` or another trusted plain-text editor. Keep it outside version control.
+
+Use `command -v uv` for the uv executable, `uv tool dir --bin` for the server's executable directory, and `printf '%s\n' "$HOME"` for your home directory. The default [uv executable directory](https://docs.astral.sh/uv/reference/storage/#executable-directory) is `~/.local/bin`; Homebrew and custom installations can differ. The server executable is named `gitlab-task-mcp`.
+
+Examples below use `/Users/<username>` as a placeholder for the home directory printed above. Replace that entire prefix and use the discovered executable paths. MCP configurations launch a process directly, so do not rely on a shell to expand `~`, `$HOME`, or other environment variables inside JSON/TOML paths. Quote paths containing spaces in shell commands; the JSON/TOML strings already quote each path.
+
+On Linux, the same shell commands and permission modes apply; substitute your actual home directory for the macOS `/Users/<username>` prefix.
 
 ## Environment
 
@@ -45,7 +62,7 @@ The application reads process environment variables; it does not load `.env` its
 
 Use `read_api` for read-only access or `api` for writes, plus the project permissions needed by the requested operation. Personal access tokens are the simplest starting point. Project and group access tokens have narrower reach and depend on GitLab offering/subscription availability. Deploy tokens and repository-only scopes are not substitutes for REST API access. See [authentication](https://docs.gitlab.com/api/rest/authentication/) and [token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/).
 
-Keep credentials out of MCP configuration examples, issue content, command-line arguments, screenshots, and version control. On macOS/Linux, restrict private environment files with `chmod 600`. HTTPS certificate verification remains enabled; for a private CA, configure the approved CA trust environment according to [HTTPX SSL documentation](https://www.python-httpx.org/advanced/ssl/).
+Keep credentials out of MCP configuration examples, issue content, command-line arguments, screenshots, and version control. Use the private file from the quick start or the Windows setup below. HTTPS certificate verification remains enabled; for a private CA, configure the approved CA trust environment according to [HTTPX SSL documentation](https://www.python-httpx.org/advanced/ssl/).
 
 ## MCP clients and transport
 
@@ -57,17 +74,69 @@ For Codex, the equivalent standalone entry in `config.toml` is:
 
 ```toml
 [mcp_servers.gitlab_task_mcp]
-command = "/path/to/uv"
-args = ["run", "--no-project", "--env-file", "/path/to/gitlab-task-mcp.env", "/path/to/bin/gitlab-task-mcp"]
+command = "/Users/<username>/.local/bin/uv"
+args = ["run", "--no-project", "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env", "/Users/<username>/.local/bin/gitlab-task-mcp"]
 ```
 
 For a locked source checkout, replace the arguments with:
 
 ```toml
-args = ["run", "--project", "/path/to/gitlab-task-mcp", "--locked", "--no-dev", "--python", "3.12", "--env-file", "/path/to/gitlab-task-mcp.env", "gitlab-task-mcp"]
+args = ["run", "--project", "/path/to/gitlab-task-mcp", "--locked", "--no-dev", "--python", "3.12", "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env", "gitlab-task-mcp"]
 ```
 
 Reload the client after configuration or credential changes. Discover the tools and call `check_connection` to verify the configured target. Tool discovery alone does not authenticate to GitLab.
+
+## Windows (PowerShell)
+
+Install [uv for Windows](https://docs.astral.sh/uv/getting-started/installation/) and [Git for Windows](https://gitforwindows.org/), then open a new PowerShell window. No checkout or preinstalled Python is required:
+
+```powershell
+uv tool install --python 3.12 git+https://github.com/thesuhu/gitlab-task-mcp.git
+(Get-Command uv).Source
+uv tool dir --bin
+$env:APPDATA
+```
+
+Use `%APPDATA%\gitlab-task-mcp\gitlab-task-mcp.env` for the private environment file. Windows uses ACLs rather than `chmod`. For a new configuration directory, run the following before adding a token:
+
+```powershell
+$taskConfigDir = Join-Path $env:APPDATA 'gitlab-task-mcp'
+$taskEnvFile = Join-Path $taskConfigDir 'gitlab-task-mcp.env'
+$taskUserSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+New-Item -ItemType Directory -Force -Path $taskConfigDir | Out-Null
+icacls $taskConfigDir /inheritance:r /grant:r "*${taskUserSid}:(OI)(CI)F"
+if ($LASTEXITCODE -ne 0) { throw 'Could not restrict the configuration directory.' }
+if (-not (Test-Path -LiteralPath $taskEnvFile)) {
+    @'
+GITLAB_BASE_URL=https://gitlab.com
+GITLAB_TOKEN=
+'@ | Set-Content -LiteralPath $taskEnvFile -Encoding ascii
+}
+icacls $taskEnvFile /inheritance:r /grant:r "*${taskUserSid}:F"
+if ($LASTEXITCODE -ne 0) { throw 'Could not restrict the environment file.' }
+notepad $taskEnvFile
+```
+
+Set the token in the editor and save as plain text. These commands preserve an existing file's contents. They remove inherited ACL entries and grant your account full control; existing explicit entries for other accounts are not removed. Inspect existing permissions with `icacls $taskConfigDir` and `icacls $taskEnvFile`, and remove unwanted grants in **Properties → Security → Advanced** before adding credentials. See [Microsoft's icacls reference](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls).
+
+Use the paths printed by PowerShell in your client's configuration. This JSON example uses default executable and roaming profile locations; replace `<username>` and adjust paths if your printed locations differ. Forward slashes avoid JSON backslash escaping:
+
+```json
+{
+  "mcpServers": {
+    "gitlab-task-mcp": {
+      "command": "C:/Users/<username>/.local/bin/uv.exe",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "C:/Users/<username>/AppData/Roaming/gitlab-task-mcp/gitlab-task-mcp.env",
+        "C:/Users/<username>/.local/bin/gitlab-task-mcp.exe"
+      ]
+    }
+  }
+}
+```
+
+Use absolute paths with `.exe` filenames; do not put `%APPDATA%`, `$env:APPDATA`, or `~` in the JSON. If using backslashes instead, escape each one as `\\`. Reload the client and call `check_connection` after saving the configuration.
 
 ## Compatibility
 
