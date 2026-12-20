@@ -1,0 +1,29 @@
+[project]
+name = "gitlab-task-mcp"
+version = "0.1.0"
+description = "MCP Server lokal untuk GitLab Self-Managed melalui stdio."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.4.0,<3",
+    "httpx>=0.29.0,<0.30",
+    "pydantic>=2.14.4,<3",
+    "markdown-it-py>=4.4.0,<5",
+]
+
+[project.scripts]
+gitlab-task-mcp = "gitlab_task_mcp.server:main"
+
+[dependency-groups]
+dev = ["pytest>=9.2.0,<10"]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+source-include = ["uv.lock", ".python-version", ".env.example", ".gitignore", "AGENTS.md", "docs/**", "tests/**"]
+source-exclude = ["/.env", "/.venv", "/.tools", "/.uv-cache", "/.git"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
