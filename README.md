@@ -531,6 +531,12 @@ menjalankan seluruh automated test menggunakan mock, membangun wheel/sdist,
 dan memverifikasi instalasi kedua artefak melalui discovery/workflow MCP mock.
 Distribusi Python 3.14 disimpan sebagai artifact `ci-dist` selama tujuh hari.
 
+Kedua workflow memasok input `checksum` SHA-256 untuk arsip
+`uv-x86_64-unknown-linux-gnu.tar.gz` dari [rilis resmi uv 0.14.0](https://github.com/astral-sh/uv/releases/tag/0.14.0),
+karena pin `setup-uv` belum menyertakan checksum versi tersebut.
+`require-checksums: true` tetap aktif. Saat versi uv atau arsitektur runner
+berubah, sesuaikan checksum dengan arsip target.
+
 [Pemeriksaan distribusi](tests/verify_distribution.py) mencocokkan nama/versi,
 Requires-Python, entry point, source runtime dan lockfile. Arsip dengan path
 rahasia/cache, traversal, symlink atau credential pada `.env.example` ditolak.
@@ -565,12 +571,14 @@ publikasi, dengan `--verify-tag`, sehingga tag harus sudah ada. Release yang
 sudah ada tidak ditimpa otomatis. Tidak ada publish ke PyPI, PAT tambahan,
 credential GitLab, atau pengujian terhadap GitLab aktual.
 
-Badge dan eksekusi workflow GitHub baru aktif setelah perubahan ini disetujui
-dan dipush. Release/tag belum dibuat dalam pengerjaan konfigurasi CI ini.
+Badge mengikuti hasil eksekusi workflow CI di GitHub. Release/tag belum dibuat
+dalam pengerjaan konfigurasi CI ini.
 
 Validasi lokal konfigurasi CI: **460 test lulus pada masing-masing Python
 3.12.16, 3.13.18 dan 3.14.6**, termasuk 18 kasus pemeriksaan distribusi. Setiap
 runtime juga lulus 13 test MCP setelah pemasangan wheel dan 13 setelah sdist
 (subset suite yang sama). Kedua workflow lolos actionlint 1.7.12. Ini bukti
-lokal macOS arm64; eksekusi runner GitHub Ubuntu dan publikasi Release belum
-dijalankan karena perubahan belum dipush dan belum ada tag release.
+lokal macOS arm64. Run awal GitHub Ubuntu gagal pada pemasangan uv karena
+checksum bawaan tidak tersedia, sebelum pengujian Python berjalan. Perbaikan
+checksum eksplisit menunggu verifikasi ulang di GitHub; publikasi Release
+belum dijalankan.
