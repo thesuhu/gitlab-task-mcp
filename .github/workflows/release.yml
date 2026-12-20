@@ -18,7 +18,7 @@ env:
 
 jobs:
   verify:
-    name: Verifikasi Python ${{ matrix.python-version }}
+    name: Verify Python ${{ matrix.python-version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -34,28 +34,28 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
-          # SHA-256 uv-x86_64-unknown-linux-gnu.tar.gz dari rilis resmi uv 0.14.0.
+          # Official SHA-256 for uv-x86_64-unknown-linux-gnu.tar.gz, uv 0.14.0.
           checksum: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
           python-version: ${{ matrix.python-version }}
           enable-cache: true
           require-checksums: true
-      - name: Install dependency terkunci
+      - name: Install locked dependencies
         run: uv sync --locked
-      - name: Uji otomatis dengan mock
-        run: uv run --no-sync pytest -q --tb=short
-      - name: Build, periksa versi tag dan distribusi
-        run: |
-          uv build --no-sources
-          uv run --no-sync python tests/verify_distribution.py --tag "$RELEASE_TAG"
-      - name: Verifikasi instalasi wheel
+      - name: Run the complete test suite
+        run: uv run --no-env-file --no-sync pytest -q --tb=short
+      - name: Build wheel and sdist
+        run: uv build --no-sources
+      - name: Verify tag, package contents, and credentials
+        run: uv run --no-env-file --no-sync python tests/verify_distribution.py --tag "$RELEASE_TAG"
+      - name: Verify wheel installation
         run: |
           uv pip install --reinstall --no-deps dist/*.whl
-          uv run --no-sync pytest -q tests/test_server.py tests/test_acceptance.py --tb=short
-      - name: Verifikasi instalasi sdist
+          uv run --no-env-file --no-sync pytest -q tests/test_server.py tests/test_acceptance.py --tb=short
+      - name: Verify sdist installation
         run: |
           uv pip install --reinstall --no-deps dist/*.tar.gz
-          uv run --no-sync pytest -q tests/test_server.py tests/test_acceptance.py --tb=short
-      - name: Simpan distribusi untuk release
+          uv run --no-env-file --no-sync pytest -q tests/test_server.py tests/test_acceptance.py --tb=short
+      - name: Store verified release artifacts
         if: matrix.python-version == '3.14'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -67,7 +67,7 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publikasikan GitHub Release
+    name: Publish GitHub Release
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -78,7 +78,7 @@ jobs:
         with:
           name: release-dist
           path: dist
-      - name: Buat release dari tag yang sudah ada
+      - name: Create release from the existing tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -1,5 +1,6 @@
 from io import BytesIO
 from pathlib import Path
+import secrets
 import shutil
 import tarfile
 import tomllib
@@ -11,7 +12,9 @@ from verify_distribution import verify_distribution
 
 
 @pytest.fixture
-def distribution(tmp_path):
+def distribution(tmp_path, monkeypatch):
+    for name in ('GITLAB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'):
+        monkeypatch.delenv(name, raising=False)
     original = Path(__file__).parent.parent
     root = tmp_path / 'project'
     root.mkdir()
@@ -80,7 +83,7 @@ def test_artifact_metadata_must_match_project(distribution, kind):
 
 
 @pytest.mark.parametrize('kind', ['wheel', 'sdist'])
-@pytest.mark.parametrize('path', ['.env', '../outside', '.uv-cache/cache-file'])
+@pytest.mark.parametrize('path', ['.env', '../outside', '.uv-cache/cache-file', '.aws/credentials', '.ssh/id_rsa', '.netrc', '.pypirc'])
 def test_secret_cache_or_traversal_path_prevents_release(distribution, kind, path):
     root, dist, _, wheel, source, write = distribution
     (wheel if kind == 'wheel' else source)[path] = b'synthetic data'
@@ -109,3 +112,47 @@ def test_runtime_content_must_match_checkout(distribution, kind):
     write()
     with pytest.raises(ValueError, match='runtime .* berbeda'):
         verify_distribution(root, dist)
+
+
+@pytest.mark.parametrize('kind', ['wheel', 'sdist'])
+@pytest.mark.parametrize('prefix,suffix', [
+    (b'glpat-', b'a' * 24),
+    (b'ghp_', b'b' * 36),
+    (b'github_pat_', b'c' * 40),
+    (b'AKIA', b'D' * 16),
+    (b'-----BEGIN ', b'PRIVATE KEY-----'),
+    (b'-----BEGIN RSA ', b'PRIVATE KEY-----'),
+    (b'-----BEGIN OPENSSH ', b'PRIVATE KEY-----'),
+])
+def test_credential_content_in_arbitrary_archive_file_blocks_release(distribution, kind, prefix, suffix):
+    root, dist, _, wheel, source, write = distribution
+    payload = prefix + suffix
+    (wheel if kind == 'wheel' else source)['notes.txt'] = payload
+    write()
+    with pytest.raises(ValueError, match='pola credential') as caught:
+        verify_distribution(root, dist)
+    assert payload.decode() not in str(caught.value)
+
+
+@pytest.mark.parametrize('kind', ['wheel', 'sdist'])
+@pytest.mark.parametrize('variable', ['GITLAB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'])
+def test_environment_credential_value_blocks_release_without_exposure(distribution, kind, variable, monkeypatch):
+    root, dist, _, wheel, source, write = distribution
+    synthetic = secrets.token_urlsafe(32)
+    monkeypatch.setenv(variable, synthetic)
+    (wheel if kind == 'wheel' else source)['notes.txt'] = synthetic.encode()
+    write()
+    with pytest.raises(ValueError, match='credential environment') as caught:
+        verify_distribution(root, dist)
+    assert synthetic not in str(caught.value)
+
+
+@pytest.mark.parametrize('kind', ['wheel', 'sdist'])
+def test_credential_in_archive_filename_is_rejected_without_exposure(distribution, kind):
+    root, dist, _, wheel, source, write = distribution
+    synthetic = 'glpat-' + 'a' * 24
+    (wheel if kind == 'wheel' else source)[synthetic + '.txt'] = b'synthetic notes'
+    write()
+    with pytest.raises(ValueError, match='pola credential') as caught:
+        verify_distribution(root, dist)
+    assert synthetic not in str(caught.value)

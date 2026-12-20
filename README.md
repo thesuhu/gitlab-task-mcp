@@ -19,7 +19,13 @@ uv tool install --python 3.12 git+https://github.com/thesuhu/gitlab-task-mcp.git
 uv tool dir --bin
 ```
 
-Use the executable directory printed by the second command when configuring your client. To install a pinned revision or a downloaded wheel, see [installation options](docs/configuration.md#installation-options).
+Use the executable directory printed by the second command when configuring your client. Once a release is published, you can also download its wheel or sdist from [GitHub Releases](https://github.com/thesuhu/gitlab-task-mcp/releases) and install it directly:
+
+```sh
+uv tool install --python 3.12 /path/to/gitlab_task_mcp-0.1.0-py3-none-any.whl
+```
+
+For a source archive, use the corresponding `.tar.gz` path. See [installation options](docs/configuration.md#installation-options) for pinned revisions and locked source installs.
 
 ### 2. Configure GitLab
 
@@ -89,3 +95,7 @@ The server uses GitLab REST API v4 and access-token authentication. Available fe
 - [Product scope](docs/01-requirements.md)
 - [Architecture](docs/02-architecture.md)
 - [Development and packaging](docs/development.md)
+
+## License
+
+[MIT](LICENSE) © 2026 thesuhu.

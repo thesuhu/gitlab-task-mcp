@@ -3,6 +3,7 @@
 import argparse
 import configparser
 from email.parser import BytesParser
+import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -11,11 +12,28 @@ import tomllib
 import zipfile
 
 
+_CREDENTIAL_PATTERN = re.compile(
+    rb'\b(?:glpat-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|'
+    rb'github_pat_[A-Za-z0-9_]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b|'
+    rb'-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----'
+)
+
+
+def _safe_content(data: bytes) -> None:
+    known_secrets = (
+        value.encode() for name in ('GITLAB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN')
+        if (value := os.environ.get(name))
+    )
+    if _CREDENTIAL_PATTERN.search(data) or any(value in data for value in known_secrets):
+        raise ValueError('Arsip memuat pola credential atau nilai credential environment.')
+
+
 def _safe_paths(names: list[str]) -> None:
     if len(names) != len(set(names)):
         raise ValueError('Arsip memuat path duplikat.')
-    forbidden = {'.git', '.venv', '.tools', '.uv-cache', '__pycache__', 'dist'}
+    forbidden = {'.git', '.venv', '.tools', '.uv-cache', '__pycache__', 'dist', '.aws', '.ssh', '.netrc', '.pypirc'}
     for name in names:
+        _safe_content(name.encode())
         path = PurePosixPath(name)
         if path.is_absolute() or '..' in path.parts or forbidden.intersection(path.parts):
             raise ValueError('Arsip memuat path terlarang.')
@@ -53,6 +71,9 @@ def verify_distribution(root: Path, dist: Path, tag: str | None = None) -> tuple
         _safe_paths(archive.namelist())
         if any(stat.S_ISLNK(item.external_attr >> 16) for item in archive.infolist()):
             raise ValueError('Symlink pada wheel tidak diizinkan.')
+        for item in archive.infolist():
+            if not item.is_dir():
+                _safe_content(archive.read(item))
         info = f'{name}-{version}.dist-info'
         _metadata(archive.read(f'{info}/METADATA'), project)
         entrypoints = configparser.ConfigParser()
@@ -66,6 +87,12 @@ def verify_distribution(root: Path, dist: Path, tag: str | None = None) -> tuple
         _safe_paths(archive.getnames())
         if any(not (item.isfile() or item.isdir()) for item in archive.getmembers()):
             raise ValueError('Tipe file sdist tidak diizinkan.')
+        for item in archive.getmembers():
+            if item.isfile():
+                file = archive.extractfile(item)
+                if file is None:
+                    raise ValueError('File arsip tidak dapat diperiksa.')
+                _safe_content(file.read())
         prefix = f'{name}-{version}'
 
         def read(relative: str) -> bytes:
