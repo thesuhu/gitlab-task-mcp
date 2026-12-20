@@ -1,1 +1,1 @@
-"""MCP Server lokal untuk GitLab Self-Managed."""
+"""Lightweight MCP server for GitLab issue management, Markdown checklist imports, and project progress tracking."""

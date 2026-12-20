@@ -1,7 +1,7 @@
 [project]
 name = "gitlab-task-mcp"
 version = "0.1.0"
-description = "MCP Server lokal untuk GitLab Self-Managed melalui stdio."
+description = "Lightweight MCP server for GitLab issue management, Markdown checklist imports, and project progress tracking."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -13,6 +13,11 @@ dependencies = [
 
 [project.scripts]
 gitlab-task-mcp = "gitlab_task_mcp.server:main"
+
+[project.urls]
+Repository = "https://github.com/thesuhu/gitlab-task-mcp"
+Documentation = "https://github.com/thesuhu/gitlab-task-mcp/blob/main/README.md"
+Issues = "https://github.com/thesuhu/gitlab-task-mcp/issues"
 
 [dependency-groups]
 dev = ["pytest>=9.2.0,<10"]

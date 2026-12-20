@@ -2,7 +2,7 @@
 
 ## Tujuan Project
 
-`gitlab-task-mcp` adalah MCP Server profesional, lokal, dan reusable untuk mengelola serta memonitor task pada berbagai project GitLab Self-Managed melalui REST API. Gunakan GitLab Issues sebagai sumber utama status task dan Issue Board sebagai tampilan monitoring. Tidak memerlukan frontend, database, atau akses administrator GitLab.
+`gitlab-task-mcp` is a lightweight MCP server for GitLab issue management, Markdown checklist imports, and project progress tracking. Target mencakup GitLab.com dan GitLab Self-Managed; bedakan dukungan konfigurasi dari kompatibilitas yang sudah diverifikasi langsung. Gunakan GitLab Issues sebagai sumber utama status task dan Issue Board sebagai tampilan monitoring. Tidak memerlukan frontend, database, atau akses administrator GitLab.
 
 Tech stack: Python 3.12+, uv, official MCP Python SDK, httpx, Pydantic, markdown-it-py, pytest, dan transport stdio. Codex Extension di VS Code menjadi client pengujian awal, tetapi server tidak terikat pada client atau model tertentu.
 
@@ -14,14 +14,16 @@ Baca dokumen yang relevan sebelum implementasi:
 
 - `docs/01-requirements.md`: kebutuhan dan batasan.
 - `docs/02-architecture.md`: desain teknis dan keputusan arsitektur.
-- `docs/03-development-checklist.md`: tahapan dan progres pengembangan.
+- `docs/configuration.md`: instalasi, konfigurasi, dan kompatibilitas.
+- `docs/usage.md`: kontrak tools, impor, dan progres.
+- `docs/development.md`: pengembangan, pengujian, dan packaging.
 - `README.md`: instalasi, konfigurasi, dan penggunaan.
 
 Jangan menganggap file yang belum tersedia sebagai keputusan. Jika ada konflik, jelaskan dan minta konfirmasi; jangan menambah requirement sendiri.
 
 ## Cara Kerja Agent
 
-- Gunakan bahasa Indonesia untuk komunikasi dan dokumentasi; pertahankan terminologi teknis yang sesuai.
+- Gunakan bahasa Indonesia untuk komunikasi dan bahasa Inggris untuk dokumentasi publik serta deskripsi produk; pertahankan terminologi teknis yang sesuai.
 - Baca konteks dan kondisi repository sebelum melakukan perubahan. Untuk pekerjaan kompleks, sampaikan rencana singkat dan ruang lingkup.
 - Pada tahap diskusi/desain, jangan coding sebelum diizinkan. Kerjakan satu tahap yang disetujui; jangan melanjutkan tahap lain otomatis.
 - Minta konfirmasi untuk keputusan berdampak pada requirement, arsitektur, dependency, keamanan, data, atau kompatibilitas.

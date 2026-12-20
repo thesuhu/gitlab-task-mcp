@@ -1,14 +1,14 @@
-# Verifikasi integrasi MCP mcp-acceptance-a984780a6549
+# Synthetic integration checklist
 
 ## API
 
-- [ ] [UJI MCP a984780a6549] Task opened <!-- task-id: acceptance-open -->
-  Task sintetis khusus pengujian integrasi gitlab-task-mcp.
-  Pertahankan rincian ini dan status opened setelah impor/reimport.
-  Referensi: [GitLab Issues API](https://docs.gitlab.com/api/issues/).
+- [ ] Open task <!-- task-id: acceptance-open -->
+  Synthetic task for gitlab-task-mcp integration testing.
+  Preserve these details and the opened state after import and reimport.
+  Reference: [GitLab Issues API](https://docs.gitlab.com/api/issues/).
 
-## Dokumentasi
+## Documentation
 
-- [x] [UJI MCP a984780a6549] Task closed <!-- task-id: acceptance-closed -->
-  Task sintetis khusus pengujian integrasi gitlab-task-mcp.
-  Pertahankan rincian ini dan status closed setelah impor/reimport.
+- [x] Closed task <!-- task-id: acceptance-closed -->
+  Synthetic task for gitlab-task-mcp integration testing.
+  Preserve these details and the closed state after import and reimport.
