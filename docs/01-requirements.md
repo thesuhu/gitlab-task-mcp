@@ -10,7 +10,7 @@ GitLab Issues hold task state. Existing GitLab Issue Boards can display that sta
 | --- | --- |
 | Connection | Authenticate against the configured GitLab REST API and return limited account information. |
 | Projects | Search membership projects and resolve an explicit project ID or namespace/path. |
-| Issues | List and read issues; create, update, close, and reopen them with confirmation. |
+| Issues | List and read issues; create, update, close, reopen, and delete individual issues with confirmation. |
 | Metadata | Read available labels, project milestones, and members, including inherited membership. |
 | Checklist preview | Parse Markdown text, preserve checkbox state and heading context, and identify candidates and conflicts without writing. |
 | Checklist import | Execute an approved preview, retain source/item identity, and report each item's result. |
@@ -24,6 +24,7 @@ GitLab.com and Self-Managed use the same configurable REST client. Configuration
 - Credentials come from the server process environment. Tools do not accept credentials as arguments.
 - Reads respect GitLab access controls, pagination, timeouts, and rate limits.
 - Issue writes require confirmation. Imports also require a preview bound to the target and planned actions.
+- Deleting an issue requires explicit approval of its project and IID. There is no bulk deletion or automatic import cleanup.
 - Imports preserve `[x]` as closed and `[ ]` as opened. They do not infer assignees, deadlines, or priority.
 - Reimport recognizes recorded source/item identities. Conflicts and existing task state are not overwritten automatically.
 - Partial or uncertain writes are reported explicitly. Unknown writes must be reconciled before retrying.
@@ -32,7 +33,7 @@ GitLab.com and Self-Managed use the same configurable REST client. Configuration
 
 ## Boundaries
 
-The server does not manage repository code, merge requests, pipelines, deployments, or issue deletion. It does not provide a frontend, shared multi-user service, HTTP MCP transport, or automatic two-way synchronization.
+The server does not manage repository code, merge requests, pipelines, or deployments. It does not provide a frontend, shared multi-user service, HTTP MCP transport, or automatic two-way synchronization.
 
 Checklist input is Markdown text supplied by the MCP client; the server does not open arbitrary files or URLs. Import plans are temporary and held in memory. Concurrent imports from separate server processes do not guarantee exactly-once creation.
 

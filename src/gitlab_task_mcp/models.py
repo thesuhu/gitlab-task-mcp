@@ -202,3 +202,12 @@ class WriteResult(IssueResult):
     reconciled: bool = False
     unverified_fields: list[str] = Field(default_factory=list)
     unexpected_changes: list[str] = Field(default_factory=list)
+
+
+class DeleteResult(ProjectResult):
+    issue_iid: PositiveId | None = None
+    outcome: Literal["deleted", "failed", "partial", "unknown"] = "failed"
+    verified: bool = False
+    write_attempted: bool = False
+    reconciled: bool = False
+    issue_absent: bool | None = None

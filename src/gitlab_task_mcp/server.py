@@ -18,7 +18,7 @@ from gitlab_task_mcp.config import ConfigurationError, Settings, configure_loggi
 from gitlab_task_mcp.issues import IssueService
 from gitlab_task_mcp.progress import GroupBy, ProgressResult, ProgressScope, ProgressService
 from gitlab_task_mcp.models import (
-    Account, Confirmed, ConnectionError, ConnectionResult, Description, DueDate,
+    Account, Confirmed, ConnectionError, ConnectionResult, DeleteResult, Description, DueDate,
     FilterText, Issue, IssueChanges, IssueResult, Label, LabelNames, LabelsFilter,
     Milestone, NewIssue, PageResult, PageSize, PositiveId, Project, ProjectPage,
     ProjectRef, ProjectResult, WriteResult,
@@ -172,6 +172,19 @@ def create_server(
                 code="CONFIRMATION_REQUIRED", message="Persetujuan eksplisit pengguna dan confirmed=true wajib sebelum write.",
             )))
         return await execute(lambda service: service.update_issue(project, issue_iid, changes, confirmed), WriteResult)
+
+    @server.tool(annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True,
+    ))
+    async def delete_issue(
+        project: ProjectRef, issue_iid: PositiveId, confirmed: Confirmed = False,
+    ) -> Annotated[CallToolResult, DeleteResult]:
+        """Delete one issue after explicit approval of its project and IID. Read get_issue before approving. This is destructive, not closing. Never retry an uncertain DELETE automatically; inspect outcome and issue_absent."""
+        if not confirmed:
+            return _tool_result(DeleteResult(issue_iid=issue_iid, error=ConnectionError(
+                code="CONFIRMATION_REQUIRED", message="Explicit user approval and confirmed=true are required before deleting an issue.",
+            )))
+        return await execute(lambda service: service.delete_issue(project, issue_iid, confirmed), DeleteResult)
 
     @server.tool(annotations=READ_ONLY)
     async def preview_checklist_import(

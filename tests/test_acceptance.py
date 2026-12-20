@@ -1,4 +1,4 @@
-"""Workflow MVP melalui 13 tool asli; seluruh GitLab request menggunakan mock."""
+"""Exercise all 14 production tools against synthetic GitLab responses."""
 
 import asyncio
 from pathlib import Path
@@ -17,6 +17,13 @@ from test_server import PRODUCTION_TOOLS
 class AcceptanceAPI(ImportAPI):
     def __call__(self, request):
         path = request.url.path.removeprefix('/prefix/api/v4/')
+        if request.method == 'DELETE':
+            self.requests.append(request)
+            parts = path.split('/')
+            assert len(parts) == 4 and parts[0] == 'projects' and parts[2] == 'issues'
+            assert not request.content
+            removed = self.issues.pop((int(parts[1]), int(parts[3])), None)
+            return httpx.Response(204 if removed else 404)
         if request.method == 'GET':
             if path == 'user' or path.endswith('/members/all'):
                 account = {'id': 3, 'username': 'synthetic', 'name': 'Synthetic User'}
@@ -29,7 +36,7 @@ class AcceptanceAPI(ImportAPI):
 
 @pytest.mark.parametrize('mode', ['auto', 'legacy'])
 @pytest.mark.parametrize('transport', ['memory', 'stdio'])
-def test_all_thirteen_tools_complete_mvp_workflow(settings, tmp_path, mode, transport):
+def test_all_fourteen_tools_complete_mvp_workflow(settings, tmp_path, mode, transport):
     if transport == 'memory':
         server = create_server(settings, transport=httpx.MockTransport(AcceptanceAPI()))
     else:
@@ -90,5 +97,10 @@ def test_all_thirteen_tools_complete_mvp_workflow(settings, tmp_path, mode, tran
                 assert data['complete'] and data['project']['id'] == project
                 assert (data['total'], data['closed']) == (total, closed)
                 assert data['progress_percent'] == (100.0 if project == 11 else 50.0)
+            deleted = await call('delete_issue', project=11, issue_iid=iid, confirmed=True)
+            assert deleted['outcome'] == 'deleted' and deleted['verified'] and deleted['issue_absent']
+            assert not (await call('list_issues', project=11))['items']
+            assert (await call('get_progress', project=11))['total'] == 0
+            assert (await call('get_progress', project=22))['total'] == 2
             assert called == PRODUCTION_TOOLS
     asyncio.run(scenario())

@@ -91,14 +91,17 @@ class GitLabClient:
     async def update_issue(self, project_id: int, issue_iid: int, payload: dict[str, Any]) -> httpx.Response:
         return await self._write("PUT", f"projects/{project_id}/issues/{issue_iid}", payload, 200)
 
+    async def delete_issue(self, project_id: int, issue_iid: int) -> httpx.Response:
+        return await self._write("DELETE", f"projects/{project_id}/issues/{issue_iid}", None, 204)
+
     async def create_label(self, project_id: int, name: str, color: str) -> httpx.Response:
         return await self._write("POST", f"projects/{project_id}/labels", {"name": name, "color": color}, 201)
 
     async def _write(
-        self, method: str, endpoint: str, payload: dict[str, Any], expected_status: int,
+        self, method: str, endpoint: str, payload: dict[str, Any] | None, expected_status: int,
     ) -> httpx.Response:
         self._validate_endpoint(endpoint)
-        self.validate_write_payload(payload)
+        self.validate_write_payload(payload or {})
         try:
             response = await self._http.request(method, endpoint, json=payload)
         except httpx.RequestError:

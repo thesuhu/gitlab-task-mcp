@@ -29,6 +29,25 @@ uv run --locked --no-dev --python 3.12 --env-file "$HOME/.config/gitlab-task-mcp
 
 In this mode, the checkout must remain available to the MCP client. An entry point started in a terminal waits for MCP input; it does not display a web interface.
 
+### Updating an existing installation
+
+New tools require updating the package launched by your MCP configuration. Editing a separate checkout or restarting an old installation does not update that package.
+
+After the reviewed changes are available at your installation source, update a Git-based tool install:
+
+```sh
+uv tool upgrade gitlab-task-mcp
+```
+
+A pinned revision stays pinned; reinstall from the intended revision to change it. To test a locally built wheel before publication, build with `uv build --no-sources` in the source checkout, then replace the standalone installation using its absolute artifact path:
+
+```sh
+uv tool install --reinstall --python 3.12 '/path/to/gitlab_task_mcp-<version>-py3-none-any.whl'
+uv tool dir --bin
+```
+
+Use `--reinstall` when replacing a package with the same version. Keep the existing private environment file, confirm your MCP configuration launches the resulting executable, and restart/reload Codex or your client in a new session. Discover the tools again; this source version exposes 14, including `delete_issue`. No GitLab write is needed to verify discovery. Updating a package does not approve deletion or any other write.
+
 ## macOS paths and permissions
 
 The [quick start](../README.md#quick-start) creates the private environment file at `~/.config/gitlab-task-mcp/gitlab-task-mcp.env`, outside any repository, without replacing an existing file. The directory is restricted to your account (`700`), and the file is readable and writable only by your account (`600`). To inspect permissions without displaying its contents:
@@ -285,7 +304,7 @@ Use absolute paths with `.exe` filenames; do not put `%APPDATA%`, `$env:APPDATA`
 
 The GitLab REST API [uses `/api/v4` on both GitLab.com and Self-Managed](https://docs.gitlab.com/api/rest/). This implementation accepts either base URL without source changes and sends the same access-token header and project endpoints.
 
-Live integration has been verified on GitLab Self-Managed 19.2.0 for project selection, issue reads and writes, close/reopen, checklist import/reimport, and progress tracking. Nonempty milestone metadata and injected failure scenarios are covered by mocks rather than live verification. Other Self-Managed versions have not been verified.
+Live integration has been verified on GitLab Self-Managed 19.2.0 for project selection, issue reads, create/update, close/reopen, checklist import/reimport, and progress tracking. `delete_issue`, nonempty milestone metadata, and injected failure scenarios are covered by mocks rather than live verification. No live deletion has been verified on either service. Other Self-Managed versions have not been verified.
 
 GitLab.com URL configuration, request construction, and tool workflows have been checked using synthetic responses. Authenticated live GitLab.com operations have not been verified. Permissions, service rate limits, subscription restrictions, and server versions can affect available operations. Do not interpret mock verification as certification of all GitLab.com behavior.
 

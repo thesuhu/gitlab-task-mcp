@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from gitlab_task_mcp.gitlab_client import GitLabClient, GitLabError
 from gitlab_task_mcp.models import (
-    Account, ConnectionError, Issue, IssueChanges, IssueResult, Label, Milestone,
+    Account, ConnectionError, DeleteResult, Issue, IssueChanges, IssueResult, Label, Milestone,
     NewIssue, PageResult, Project, ProjectPage, ProjectRef, ProjectResult, WriteResult,
 )
 
@@ -121,6 +121,70 @@ class IssueService:
         if all(snapshot[name] == value for name, value in expected.items()):
             return WriteResult(project=target, issue=before, issue_iid=issue_iid, outcome="unchanged", verified=True)
         return await self._write_and_verify(target, fields, before=before)
+
+    async def delete_issue(
+        self, project: ProjectRef, issue_iid: int, confirmed: bool,
+    ) -> DeleteResult:
+        _require_confirmation(confirmed)
+        result = DeleteResult(issue_iid=issue_iid)
+        try:
+            target = await self.resolve_project(project)
+            result.project = target
+            await self._read_issue(target, issue_iid)
+        except GitLabError as exc:
+            result.error = exc.detail
+            return result
+
+        result.write_attempted = True
+        try:
+            await self.client.delete_issue(target.id, issue_iid)
+        except GitLabError as exc:
+            if exc.detail.code not in ("UNKNOWN_OUTCOME", "NOT_FOUND"):
+                result.error = exc.detail
+                return result
+            result.reconciled = True
+        except Exception:
+            # An unexpected failure after dispatch cannot establish that DELETE failed.
+            result.reconciled = True
+
+        try:
+            try:
+                await self._read_issue(target, issue_iid)
+            except GitLabError as exc:
+                if exc.detail.code != "NOT_FOUND":
+                    raise
+                # A 404 can also mean lost access. Recheck the canonical project.
+                current = await self.resolve_project(target.id)
+                if current.path_with_namespace != target.path_with_namespace:
+                    raise GitLabError("CONFLICT", "Project identity changed during delete verification.")
+                result.issue_absent = True
+            else:
+                result.issue_absent = False
+        except Exception as exc:
+            result.outcome = "unknown"
+            detail = exc.detail if isinstance(exc, GitLabError) else None
+            result.error = ConnectionError(
+                code="UNKNOWN_OUTCOME",
+                message="Deletion could not be verified. Inspect project access and issue state before any further write.",
+                retry_after_seconds=detail.retry_after_seconds if detail else None,
+            )
+            return result
+
+        if result.issue_absent and not result.reconciled:
+            result.outcome = "deleted"
+            result.verified = True
+        elif result.reconciled:
+            result.outcome = "unknown"
+            result.error = ConnectionError(
+                code="UNKNOWN_OUTCOME",
+                message="DELETE was not acknowledged. Read-only reconciliation is reported in issue_absent; absence does not prove deletion. Do not retry automatically.",
+            )
+        else:
+            result.outcome = "partial"
+            result.error = ConnectionError(
+                code="PARTIAL", message="DELETE returned success but the issue is still readable. Inspect its state before any further write.",
+            )
+        return result
 
     async def _validate_metadata(self, target: Project, fields: dict[str, Any]) -> None:
         for name, endpoint, model, identity in (

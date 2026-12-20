@@ -14,7 +14,7 @@ from gitlab_task_mcp.server import create_server
 PRODUCTION_TOOLS = {
     "check_connection", "list_projects", "get_project", "list_issues", "get_issue",
     "list_labels", "list_milestones", "list_project_members",
-    "create_issue", "update_issue",
+    "create_issue", "update_issue", "delete_issue",
     "preview_checklist_import", "import_checklist",
     "get_progress",
 }
@@ -29,12 +29,15 @@ def test_discovery_and_production_tool(settings: Settings, mode: str) -> None:
         async with Client(server, mode=mode) as client:
             tools = (await client.list_tools()).tools
             assert {tool.name for tool in tools} == PRODUCTION_TOOLS
-            assert all(tool.annotations.read_only_hint and not tool.annotations.destructive_hint for tool in tools if tool.name not in {"create_issue", "update_issue", "import_checklist"})
-            writes = {tool.name: tool for tool in tools if tool.name in {"create_issue", "update_issue"}}
+            assert all(tool.annotations.read_only_hint and not tool.annotations.destructive_hint for tool in tools if tool.name not in {"create_issue", "update_issue", "delete_issue", "import_checklist"})
+            writes = {tool.name: tool for tool in tools if tool.name in {"create_issue", "update_issue", "delete_issue"}}
             assert not writes['create_issue'].annotations.read_only_hint
             assert not writes['create_issue'].annotations.idempotent_hint
             assert not writes['update_issue'].annotations.read_only_hint
             assert writes['update_issue'].annotations.destructive_hint
+            assert not writes['delete_issue'].annotations.read_only_hint
+            assert writes['delete_issue'].annotations.destructive_hint
+            assert writes['delete_issue'].annotations.idempotent_hint
             importer = next(tool for tool in tools if tool.name == 'import_checklist')
             assert not importer.annotations.read_only_hint and not importer.annotations.idempotent_hint
             assert all(tool.output_schema is not None for tool in tools)

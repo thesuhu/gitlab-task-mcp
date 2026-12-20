@@ -146,7 +146,7 @@ Ask your MCP client, in order:
 
 > Check whether the gitlab_task_mcp MCP server is available and list its tools. Do not modify GitLab.
 
-Expect 13 tools, including `check_connection` and `list_projects`. Discovery alone does not verify GitLab authentication.
+Expect 14 tools, including `check_connection`, `list_projects`, and `delete_issue`. Discovery alone does not verify GitLab authentication. An older standalone installation needs a [package update](docs/configuration.md#updating-an-existing-installation) before newly added tools appear.
 
 > Call check_connection on gitlab_task_mcp and report whether authentication succeeds.
 
@@ -160,7 +160,7 @@ The tool lists account-membership projects; results depend on token reach and pr
 
 | Symptom | Check |
 | --- | --- |
-| MCP server or tool unavailable | Confirm the client-specific file/format, server ID, and absolute executable paths. Recheck `uv tool dir --bin`, enable/trust the server when prompted, then restart/reload Codex or your client. Codex CLI users can inspect `codex mcp list` and `/mcp`. |
+| MCP server or tool unavailable | Confirm the client-specific file/format, server ID, and absolute executable paths. Recheck `uv tool dir --bin`, enable/trust the server when prompted, then restart/reload Codex or your client. If only a new tool is missing, [update the installed package](docs/configuration.md#updating-an-existing-installation). Codex CLI users can inspect `codex mcp list` and `/mcp`. |
 | `CONFIG_ERROR` naming `GITLAB_BASE_URL` | Confirm `--env-file` points to your private file and the URL includes its scheme and instance root. HTTP requires `GITLAB_ALLOW_HTTP=true`; check inherited variables and restart the server after edits. |
 | `AUTH_FAILED` or `FORBIDDEN` | Check token expiration, API scope, project permissions, and token reach. Correct the private file locally and restart the server; do not paste the token into chat. |
 
@@ -168,7 +168,7 @@ See [detailed troubleshooting](docs/configuration.md#troubleshooting) for connec
 
 ## What you can do
 
-- **Manage issues:** find projects, filter issues, inspect labels, milestones and members, create or update issues, and close or reopen tasks.
+- **Manage issues:** find projects, filter issues, inspect metadata, create or update issues, close or reopen tasks, and delete individual issues after explicit approval.
 - **Import Markdown checklists:** preview changes, preserve `[ ]` / `[x]` status, keep heading context, and detect previously imported items or conflicts.
 - **Track project progress:** count open and closed issues, filter by label, milestone or import source, and group by category or label.
 
@@ -186,10 +186,10 @@ Every project operation uses an explicit project ID or full namespace/path. Writ
 
 | Service | Status |
 | --- | --- |
-| GitLab Self-Managed | Live integration verified on 19.2.0 for issue management, checklist import/reimport, and progress tracking. Other versions are not yet verified. |
+| GitLab Self-Managed | Live integration verified on 19.2.0 for issue reads, create/update and close/reopen, checklist import/reimport, and progress tracking. Other versions are not yet verified. |
 | GitLab.com | Configurable without source changes using `https://gitlab.com`. Request routing and tool workflows checked with mocks; live integration is not yet verified. |
 
-The server uses GitLab REST API v4 and access-token authentication. Available features depend on your GitLab version, subscription, and project permissions. See [compatibility details](docs/configuration.md#compatibility).
+The server uses GitLab REST API v4 and access-token authentication. `delete_issue` is verified with mocks only; live deletion has not been verified. Available features depend on your GitLab version, subscription, and project permissions. See [compatibility details](docs/configuration.md#compatibility).
 
 ## Documentation
 

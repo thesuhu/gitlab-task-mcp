@@ -18,6 +18,7 @@ A `?` marks an optional parameter. Discovery through your MCP client provides th
 | `list_project_members` | Read | `project`. Includes inherited members. |
 | `create_issue` | Write | `project`, `title`, `description?`, `labels?`, `milestone_id?`, `assignee_ids?`, `due_date?`, `confirmed=false`. |
 | `update_issue` | Write | `project`, `issue_iid`, `changes`, `confirmed=false`. |
+| `delete_issue` | Write | `project`, `issue_iid`, `confirmed=false`. Deletes one issue. |
 | `preview_checklist_import` | Read | `project`, `source_key`, `markdown_content`, `milestone_id?`, `category_labels?`. |
 | `import_checklist` | Write | `plan_id`, `confirmed=false`, `approved_item_ids?`. Target is fixed by the preview. |
 | `get_progress` | Read | `project`, `labels?`, `milestone_id?`, `source_key?`, `group_by=category`. |
@@ -57,6 +58,27 @@ Review the project, issue, and requested changes before setting `confirmed=true`
 Writes are not automatically retried. The server reads back results and returns `outcome`, `verified`, `write_attempted`, `reconciled`, `unverified_fields`, and `unexpected_changes` as applicable. Outcomes include `created`, `updated`, `unchanged`, `failed`, `partial`, and `unknown`.
 
 An uncertain create with no known IID must be investigated before another create. Updates may be reconciled by reading the same issue. There is no automatic rollback of independent changes or transaction against concurrent edits.
+
+## Deleting an issue
+
+Read `get_issue` first and obtain explicit approval for the exact project and IID before calling `delete_issue` with `confirmed=true`. Deletion is destructive; closing an issue with `update_issue` preserves it. The server does not back up or restore deleted issues and has no bulk-delete tool. GitLab enforces the account's [delete permissions](https://docs.gitlab.com/api/issues/#delete-an-issue); API scope alone does not grant permission.
+
+```json
+{"project": "group/project", "issue_iid": 42, "confirmed": true}
+```
+
+The server resolves the project, reads the issue's identity, sends one DELETE, and checks the result using read-only requests. Results include `project`, `issue_iid`, `outcome`, `verified`, `write_attempted`, `reconciled`, `issue_absent`, and `error`:
+
+| Outcome | Meaning |
+| --- | --- |
+| `deleted` | DELETE returned 204, the issue read returned 404, and the same canonical project remained accessible. `verified=true`, `issue_absent=true`. |
+| `failed` | Preflight failed or GitLab rejected DELETE. Check `write_attempted` and the error. A preflight 404 is not reported as a successful deletion. |
+| `partial` | DELETE returned 204 but the issue was still readable. `verified=false`, `issue_absent=false`. |
+| `unknown` | DELETE was not acknowledged, or read-back could not establish the result. `verified=false`; inspect GitLab before any further write. |
+
+`issue_absent` is `true` or `false` only after read-back establishes visibility and, for absence, project access; otherwise it is `null`. Absence alone cannot distinguish deletion from lost access to an issue. `reconciled=true` means an uncertain DELETE triggered read-only reconciliation, not that deletion was proved. Timeouts, redirects, server errors, and an unacknowledged DELETE remain `unknown` even when reconciliation observes absence. DELETE is never retried automatically; its MCP idempotency annotation does not authorize another write.
+
+Deleting an imported issue also removes its source/item marker. A fresh import preview may therefore propose creating that item again. The importer never deletes issues automatically.
 
 ## Importing Markdown checklists
 

@@ -34,7 +34,7 @@ Runtime dependencies are the MCP Python SDK, HTTPX, Pydantic, and markdown-it-py
 
 One server configuration targets one GitLab base URL. Each project tool resolves its explicit ID or namespace/path to a canonical project; switching workspaces does not change the target. No hostname is restricted to a particular GitLab offering.
 
-An HTTP client is created for each tool call. Requests stay within the configured API origin and path prefix. Authentication uses the `PRIVATE-TOKEN` header. TLS verification is enabled and redirects are refused. GET requests have bounded retries; POST and PUT requests are sent once and checked by subsequent reads where possible.
+An HTTP client is created for each tool call. Requests stay within the configured API origin and path prefix. Authentication uses the `PRIVATE-TOKEN` header. TLS verification is enabled and redirects are refused. GET requests have bounded retries; POST, PUT, and DELETE requests are sent once and checked by subsequent reads where possible.
 
 GitLab issue descriptions hold import identity markers. The server needs no database. Preview plans live in process memory, expire after 15 minutes, and are single use; restarting the process invalidates them. At most 10 active plans are retained.
 
@@ -43,6 +43,8 @@ GitLab issue descriptions hold import identity markers. The server needs no data
 GitLab reads across pages are not an atomic snapshot. Known pagination totals and relevant issue fields are checked for consistency; incomplete data suppresses progress percentages and prevents an import preview from being treated as complete.
 
 Write verification compares returned state with the requested fields and, on updates, the previous editable fields. It cannot provide a transaction against concurrent edits. An uncertain write is not proof that nothing changed.
+
+Deletion first resolves the project and reads the target issue, then sends one DELETE. It is verified only after HTTP 204, an issue read returning 404, and a successful read of the same canonical project. An unacknowledged DELETE is reconciled using reads and remains `unknown`, even if the issue is absent: a 404 can also reflect lost issue access. Verification is an observation through the configured token, not a guarantee about retention or concurrent changes. There is no automatic retry, backup, or restoration.
 
 Import execution is serialized within one process. GitLab does not enforce unique import markers across processes, so separate server instances can race. Avoid concurrent imports for the same project/source pair.
 

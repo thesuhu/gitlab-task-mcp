@@ -13,6 +13,8 @@ uv pip check
 
 Tests use synthetic data and HTTP mocks, including MCP discovery and stdio subprocesses. Automated tests do not need GitLab credentials or a live instance. Keep behavior changes covered by focused tests; do not add production demo tools for validation.
 
+The acceptance workflow discovers and exercises all 14 production tools over in-memory and subprocess stdio connections, using two synthetic projects. Delete tests cover approval, target isolation, API permissions, read-back, uncertain outcomes, and credential redaction. Live write tests, including deletion, require separate approval on a sandbox; mock coverage is not live integration evidence.
+
 To verify another interpreter, use a separate environment or rerun synchronization with an explicit `--python` selection. The CI workflow defines the current Python matrix. A configured matrix is not evidence that a particular run passed.
 
 ## Build
