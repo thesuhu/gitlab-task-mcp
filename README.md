@@ -49,26 +49,18 @@ For Self-Managed, use your instance URL, such as `https://gitlab.example.com`, w
 
 ### 3. Connect your MCP client
 
-Add a server entry to your client's MCP configuration. This JSON example uses default macOS executable locations; replace `/Users/<username>` with the home directory from step 1. If the printed executable locations differ, use those instead:
+Choose your client below: configuration formats and file locations differ. Use **user/global configuration** to make the server available across projects; **workspace configuration** applies only to that project.
 
-```json
-{
-  "mcpServers": {
-    "gitlab-task-mcp": {
-      "command": "/Users/<username>/.local/bin/uv",
-      "args": [
-        "run", "--no-project",
-        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
-        "/Users/<username>/.local/bin/gitlab-task-mcp"
-      ]
-    }
-  }
-}
-```
+| Client | Open the configuration in the client | Setup guide |
+| --- | --- | --- |
+| Codex CLI / IDE extension | IDE gear → **Codex Settings → Open config.toml** | [Codex: TOML, paths, and scopes](docs/configuration.md#codex) |
+| Claude Desktop | **Settings → Developer → Edit Config** | [Claude Desktop: JSON and OS paths](docs/configuration.md#claude-desktop) |
+| VS Code with GitHub Copilot | Command Palette → **Chat: Open Customizations → MCP Servers** | [VS Code: current and legacy formats](docs/configuration.md#vs-code) |
+| Cursor IDE | **File → Open File…** / **Open…**, then open the user/global MCP file | [Cursor: JSON, paths, and scopes](docs/configuration.md#cursor) |
 
-Use absolute paths; do not put `~` or `$HOME` in the JSON paths. The client starts the server over stdio, and uv loads the private environment file. No listening port or checkout is required. See [client-specific configuration](docs/configuration.md#mcp-clients-and-transport), including Codex TOML.
+Follow the matching guide for the exact macOS, Windows, or Linux configuration file and a client-specific example. Use the executable paths from step 1 and the private environment file from step 2; keep tokens out of the client configuration. All examples launch this server over stdio through uv's environment-file wrapper.
 
-Restart or reload the client, then ask it to call `check_connection` and list your projects.
+Save, restart or reload the client/server, then ask it to call `check_connection` and list your projects. Discovering tools alone does not verify GitLab authentication.
 
 ## What you can do
 

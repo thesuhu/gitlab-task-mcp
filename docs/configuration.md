@@ -66,25 +66,181 @@ Keep credentials out of MCP configuration examples, issue content, command-line 
 
 ## MCP clients and transport
 
-Any MCP client supporting stdio can launch the server. JSON clients commonly use the `mcpServers` configuration shown in the quick start; consult your client for its exact file location and format.
+Choose the example for your client and configuration scope. **User/global** configuration applies across that client's projects on the same host. **Workspace/project** configuration applies to the selected project; it does not select a GitLab project for tool calls. Global setup needs no repository checkout.
 
-For clients that securely supply the environment directly, use the installed executable as the command, with no arguments. It must receive `GITLAB_BASE_URL` and `GITLAB_TOKEN`; GUI applications may not inherit your shell environment.
+Merge the server entry into an existing configuration instead of replacing other settings or servers. Keep the environment file outside the workspace and leave credentials out of JSON/TOML. The common launch command uses uv to read that private file and start the installed server over stdio; the surrounding configuration is client-specific.
 
-For Codex, the equivalent standalone entry in `config.toml` is:
+### Shared launch paths
+
+The client examples use macOS paths. Replace `<username>` and use the executable locations discovered during installation. For Windows or Linux, replace **all three** launch paths using the appropriate row:
+
+| OS | uv executable | Private environment file | Server executable |
+| --- | --- | --- | --- |
+| macOS | `/Users/<username>/.local/bin/uv` | `/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env` | `/Users/<username>/.local/bin/gitlab-task-mcp` |
+| Windows | `C:/Users/<username>/.local/bin/uv.exe` | `C:/Users/<username>/AppData/Roaming/gitlab-task-mcp/gitlab-task-mcp.env` | `C:/Users/<username>/.local/bin/gitlab-task-mcp.exe` |
+| Linux | `/home/<username>/.local/bin/uv` | `/home/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env` | `/home/<username>/.local/bin/gitlab-task-mcp` |
+
+These are default examples, not assumptions about your account's actual home or installation directory. Use absolute paths in configuration values; expand `~`, `$HOME`, and `%APPDATA%` yourself. Forward slashes work in Windows JSON/TOML paths and avoid backslash escaping. For WSL, SSH, or containers, install and configure the server in the environment where the client launches it, using that environment's paths.
+
+The file locations below are defaults for the named clients. Custom home directories, profiles, portable installations, and client-specific overrides can change them; use the client's configuration UI to identify the active file.
+
+### Codex
+
+The CLI and IDE extension share TOML configuration. In the **Codex IDE extension**, select the top-right gear → **Codex Settings → Open config.toml** to open the user configuration. Terminal-only users can edit the same file in a text editor. See the official [configuration guide](https://developers.openai.com/codex/config-basic/) and [MCP reference](https://developers.openai.com/codex/mcp/).
+
+| OS | User/global file | Project file |
+| --- | --- | --- |
+| macOS | `~/.codex/config.toml` | `<project>/.codex/config.toml` |
+| Windows, native | `%USERPROFILE%\.codex\config.toml` | `<project>\.codex\config.toml` |
+| Linux / WSL | `~/.codex/config.toml` | `<project>/.codex/config.toml` |
+
+[`CODEX_HOME`](https://developers.openai.com/codex/config-advanced/#config-and-state-locations) overrides the user configuration directory. Project configuration is loaded only for trusted projects. To scope a server to a project, open that project's `.codex/config.toml` in the IDE editor instead of the global file. Native Windows is supported; WSL uses its Linux home and executables, not the native Windows paths. See [Codex on Windows](https://developers.openai.com/codex/windows/).
 
 ```toml
 [mcp_servers.gitlab_task_mcp]
 command = "/Users/<username>/.local/bin/uv"
-args = ["run", "--no-project", "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env", "/Users/<username>/.local/bin/gitlab-task-mcp"]
+args = [
+  "run", "--no-project",
+  "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+  "/Users/<username>/.local/bin/gitlab-task-mcp"
+]
 ```
 
-For a locked source checkout, replace the arguments with:
+Save and restart/reload the Codex session. In the CLI, use `codex mcp list` to inspect configuration and `/mcp` in an interactive session to inspect connected servers. Then call `check_connection`.
+
+### Claude Desktop
+
+Open the app's **Settings → Developer → Edit Config**. On macOS, start from **Claude → Settings…** in the system menu bar, rather than account settings in the chat window. **Edit Config** opens or creates the user-wide JSON file documented in the official [local-server setup guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+
+| OS | User/global file |
+| --- | --- |
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Linux, beta | `~/.config/Claude/claude_desktop_config.json` |
+
+This manual Desktop setup is user-wide, with no workspace configuration file to create. It is separate from Claude Code configuration. The official [Desktop installation page](https://support.claude.com/en/articles/10065433-install-claude-desktop) lists macOS, Windows, and supported Linux beta distributions.
+
+```json
+{
+  "mcpServers": {
+    "gitlab-task-mcp": {
+      "command": "/Users/<username>/.local/bin/uv",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
+      ]
+    }
+  }
+}
+```
+
+Save, fully quit and reopen Claude Desktop, then ask it to call `check_connection`. The same launch-path substitutions apply on Windows and Linux.
+
+### VS Code
+
+#### Current GitHub Copilot configuration
+
+In a Copilot chat session, open the Command Palette (**Cmd+Shift+P** on macOS; **Ctrl+Shift+P** on Windows/Linux), run **Chat: Open Customizations**, and select **MCP Servers → Add Server → Command (stdio)**. Choose **Global → Copilot Global** for personal configuration. Use the uv executable and arguments below. For an existing server, its form's **Other Properties** opens the complete JSON entry. See the official [connection walkthrough](https://code.visualstudio.com/docs/agent-customization/mcp-servers) and [configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
+
+| OS | User/global file |
+| --- | --- |
+| macOS | `~/.copilot/mcp-config.json` |
+| Windows | `%USERPROFILE%\.copilot\mcp-config.json` |
+| Linux | `~/.copilot/mcp-config.json` |
+
+`COPILOT_HOME` overrides the user directory. For workspace scope, use `<workspace>/.mcp.json` on macOS/Linux or `<workspace>\.mcp.json` on Windows. The guided workspace destination requires `chat.mcp.workspaceRootConfig.enabled`; existing workspace-root files remain readable when that setting is off. Open the exact file through **File → Open File… / Open…** to edit the full configuration directly.
+
+The current Copilot format uses `mcpServers`, including `type` and the selected `tools`:
+
+```json
+{
+  "mcpServers": {
+    "gitlab-task-mcp": {
+      "type": "stdio",
+      "command": "/Users/<username>/.local/bin/uv",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
+      ],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Keep client trust/tool approvals enabled as appropriate. The `tools` selection exposes tools; it does not approve writes. Verify a `check_connection` call in the intended Copilot session.
+
+#### Existing editor-managed Local configurations
+
+VS Code documents the older Local harness as deprecated. Its editor-managed `servers` format is distinct from the current Copilot configuration above. Use this only when maintaining an existing Local setup; see the [compatibility reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration#editor-managed-configuration-for-local-harness-compatibility).
+
+| OS | User file, Stable default profile |
+| --- | --- |
+| macOS | `~/Library/Application Support/Code/User/mcp.json` |
+| Windows | `%APPDATA%\Code\User\mcp.json` |
+| Linux | `~/.config/Code/User/mcp.json` |
+
+Workspace scope uses `<workspace>/.vscode/mcp.json` (Windows: `<workspace>\.vscode\mcp.json`). In the Command Palette, **MCP: Open User Configuration** opens the active profile file; **MCP: Open Workspace Folder MCP Configuration** opens the workspace file. These commands do not open the native Copilot files. Named profiles have their own user files; use the command rather than assuming a default-profile path. See also [VS Code profile locations](https://code.visualstudio.com/docs/configure/settings#profile-settings).
+
+```json
+{
+  "servers": {
+    "gitlab-task-mcp": {
+      "type": "stdio",
+      "command": "/Users/<username>/.local/bin/uv",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
+      ]
+    }
+  }
+}
+```
+
+Use the configuration editor's server controls to start/restart the server, then verify a tool call. Do not interchange `servers` and `mcpServers` or paste either format into `settings.json`.
+
+### Cursor
+
+These instructions cover the Cursor IDE/editor configuration documented in Cursor's official [MCP guide](https://cursor.com/guides/coding-agent-mcp) and [MCP reference](https://cursor.com/docs/context/mcp). The JSON file uses `mcpServers`.
+
+| OS | User/global file | Project file |
+| --- | --- | --- |
+| macOS | `~/.cursor/mcp.json` | `<project>/.cursor/mcp.json` |
+| Windows | `%USERPROFILE%\.cursor\mcp.json` | `<project>\.cursor\mcp.json` |
+| Linux | `~/.cursor/mcp.json` | `<project>/.cursor/mcp.json` |
+
+In the editor, use **File → Open File… / Open…** to open the user file from this table, or open the project's `.cursor/mcp.json` from Explorer. If it does not exist, create the parent folder and save a new JSON file there. In layouts with a **Customize** page, that page also manages MCP servers; UI labels vary by version, so the file paths provide a direct editing route. Choose user scope for all projects or project scope for that workspace; avoid adding the same server to both.
+
+```json
+{
+  "mcpServers": {
+    "gitlab-task-mcp": {
+      "type": "stdio",
+      "command": "/Users/<username>/.local/bin/uv",
+      "args": [
+        "run", "--no-project",
+        "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env",
+        "/Users/<username>/.local/bin/gitlab-task-mcp"
+      ]
+    }
+  }
+}
+```
+
+Save and reload/restart the server or editor. Check that its tools appear in the intended project, then call `check_connection`.
+
+### Advanced: launching from a checkout
+
+The examples above use a standalone installation. For a locked source checkout, replace the launch arguments with the following, keeping the client's own outer format and the same private environment file:
 
 ```toml
 args = ["run", "--project", "/path/to/gitlab-task-mcp", "--locked", "--no-dev", "--python", "3.12", "--env-file", "/Users/<username>/.config/gitlab-task-mcp/gitlab-task-mcp.env", "gitlab-task-mcp"]
 ```
 
-Reload the client after configuration or credential changes. Discover the tools and call `check_connection` to verify the configured target. Tool discovery alone does not authenticate to GitLab.
+For clients that securely provide the environment directly, launch the installed server executable without the uv wrapper. It must receive `GITLAB_BASE_URL` and `GITLAB_TOKEN`; GUI apps may not inherit shell variables. After changes to configuration or credentials, restart the server. Tool discovery alone does not authenticate to GitLab.
 
 ## Windows (PowerShell)
 
@@ -119,24 +275,9 @@ notepad $taskEnvFile
 
 Set the token in the editor and save as plain text. These commands preserve an existing file's contents. They remove inherited ACL entries and grant your account full control; existing explicit entries for other accounts are not removed. Inspect existing permissions with `icacls $taskConfigDir` and `icacls $taskEnvFile`, and remove unwanted grants in **Properties → Security → Advanced** before adding credentials. See [Microsoft's icacls reference](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls).
 
-Use the paths printed by PowerShell in your client's configuration. This JSON example uses default executable and roaming profile locations; replace `<username>` and adjust paths if your printed locations differ. Forward slashes avoid JSON backslash escaping:
+Use the Windows row in [shared launch paths](#shared-launch-paths) to adapt the example for your [specific client](#mcp-clients-and-transport). Keep that client's outer format: Codex TOML, Claude/Cursor JSON, or the appropriate VS Code format. Use the actual uv path, tool directory, and `%APPDATA%` value printed above.
 
-```json
-{
-  "mcpServers": {
-    "gitlab-task-mcp": {
-      "command": "C:/Users/<username>/.local/bin/uv.exe",
-      "args": [
-        "run", "--no-project",
-        "--env-file", "C:/Users/<username>/AppData/Roaming/gitlab-task-mcp/gitlab-task-mcp.env",
-        "C:/Users/<username>/.local/bin/gitlab-task-mcp.exe"
-      ]
-    }
-  }
-}
-```
-
-Use absolute paths with `.exe` filenames; do not put `%APPDATA%`, `$env:APPDATA`, or `~` in the JSON. If using backslashes instead, escape each one as `\\`. Reload the client and call `check_connection` after saving the configuration.
+Use absolute paths with `.exe` filenames; do not put `%APPDATA%`, `$env:APPDATA`, or `~` into configuration values. Forward slashes avoid escaping in JSON/TOML; if using JSON backslashes, escape each one as `\\`. Reload the client and call `check_connection` after saving.
 
 ## Compatibility
 
