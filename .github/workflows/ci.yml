@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLAB_BASE_URL: ""
+  GITLAB_TOKEN: ""
+  GITLAB_ALLOW_HTTP: "false"
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          require-checksums: true
+      - name: Install dependency terkunci
+        run: uv sync --locked
+      - name: Uji otomatis dengan mock
+        run: uv run --no-sync pytest -q --tb=short
+      - name: Build dan verifikasi wheel/sdist
+        run: |
+          uv build --no-sources
+          uv run --no-sync python tests/verify_distribution.py
+      - name: Verifikasi instalasi wheel
+        run: |
+          uv pip install --reinstall --no-deps dist/*.whl
+          uv run --no-sync pytest -q tests/test_server.py tests/test_acceptance.py --tb=short
+      - name: Verifikasi instalasi sdist
+        run: |
+          uv pip install --reinstall --no-deps dist/*.tar.gz
+          uv run --no-sync pytest -q tests/test_server.py tests/test_acceptance.py --tb=short
+      - name: Simpan distribusi terverifikasi
+        if: matrix.python-version == '3.14'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-dist
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7

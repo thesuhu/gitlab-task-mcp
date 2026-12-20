@@ -1,5 +1,7 @@
 # gitlab-task-mcp
 
+[![CI](https://github.com/thesuhu/gitlab-task-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/thesuhu/gitlab-task-mcp/actions/workflows/ci.yml)
+
 MCP Server lokal untuk GitLab Self-Managed, menggunakan Python 3.12+, uv,
 official MCP Python SDK v2, dan transport stdio.
 
@@ -31,8 +33,9 @@ uv sync --locked
 
 Runtime yang diverifikasi pada bootstrap adalah Python 3.14.6 (macOS arm64),
 dicatat pada `.python-version`. Batas minimum paket adalah Python 3.12;
-runtime lain belum diuji. Instalasi bersih mengikuti versi pada `.python-version`
-dan `uv.lock`.
+verifikasi CI lokal berikutnya juga lulus pada Python 3.12.16 dan 3.13.18 di
+macOS arm64. Instalasi source default mengikuti `.python-version` dan `uv.lock`;
+matriks CI memilih interpreter secara eksplisit.
 
 Untuk penggunaan tanpa dependency pengujian, gunakan `uv sync --locked --no-dev`.
 Gunakan `uv run --locked --no-dev --project /ABSOLUTE/PATH/TO/gitlab-task-mcp
@@ -56,6 +59,32 @@ Alternatif instalasi terisolasi yang digunakan saat bootstrap:
 python3.14 -m venv .tools/uv
 .tools/uv/bin/python -m pip install uv==0.14.0
 ```
+
+### Instalasi dari GitHub Release
+
+Wheel dan sdist tersedia sebagai assets setelah workflow release berhasil.
+Unduh dari [GitHub Releases](https://github.com/thesuhu/gitlab-task-mcp/releases),
+lalu pasang salah satunya dengan uv. Contoh untuk versi metadata saat ini:
+
+```sh
+uv tool install --python 3.14 /ABSOLUTE/PATH/TO/gitlab_task_mcp-0.1.0-py3-none-any.whl
+uv tool dir --bin
+```
+
+Sdist dapat dipasang dengan perintah yang sama menggunakan file `.tar.gz`.
+Gunakan path absolut executable `gitlab-task-mcp` dari direktori bin tersebut
+pada MCP Client. Untuk memuat file secret melalui uv tanpa checkout project:
+
+```toml
+[mcp_servers.gitlab_task_mcp]
+command = "/ABSOLUTE/PATH/TO/uv"
+args = ["run", "--no-project", "--env-file", "/ABSOLUTE/PATH/TO/.env", "/ABSOLUTE/PATH/TO/gitlab-task-mcp"]
+```
+
+Versi pada nama file mengikuti release yang dipilih. Instalasi wheel/sdist
+memakai batas dependency pada metadata; gunakan checkout dan `uv sync --locked`
+jika membutuhkan seluruh dependency persis sesuai `uv.lock`. Server tetap
+membaca credential dari environment, tanpa token pada konfigurasi TOML.
 
 ## Konfigurasi GitLab
 
@@ -460,7 +489,7 @@ Agregasi progres, mock, dan perbandingan read-only sandbox dicatat pada
 `uv build` menghasilkan wheel dan sdist lokal pada `dist/`; ini tidak melakukan
 publish/release. Sdist menyertakan lockfile, pin runtime, konfigurasi contoh,
 dokumentasi dan test sintetis; wheel memuat runtime/metadata saja.
-Kedua arsip telah dipasang pada environment bersih memakai
+Pada verifikasi Tahap 6, kedua arsip dipasang pada environment bersih memakai
 dependency versi `uv.lock`, lalu masing-masing lulus **442 test**. Suite yang
 sama juga lulus pada environment pengembangan (442 test unik, bukan 1.326 test
 berbeda). Workflow seluruh 13 tool diuji pada MCP modern/legacy, termasuk
@@ -469,7 +498,7 @@ tooling, cache atau salinan checklist pengguna.
 
 | Komponen | Lingkup yang diverifikasi |
 | --- | --- |
-| Runtime | Python 3.14.6, macOS arm64; minimum deklaratif 3.12, runtime lain belum diuji. |
+| Runtime | Python 3.12.16, 3.13.18 dan 3.14.6 pada macOS arm64; matriks Ubuntu 24.04 disiapkan di GitHub Actions. |
 | Tooling/client | uv 0.14.0, MCP SDK 2.4.0, Codex CLI 0.179.0-alpha.5.1. |
 | Dependency langsung | httpx 0.29.0, Pydantic 2.14.4, markdown-it-py 4.4.0; pytest 9.2.0 hanya untuk pengujian. |
 | GitLab aktual | Dua project read-only, ID/path, metadata, preview, progres kosong/berisi; versi instance dicatat dalam laporan final. |
@@ -481,7 +510,8 @@ tetap mendeteksi identitas GitLab, progres sumber 50% dan project 66,7%.
 Pengujian metadata berisi, banyak halaman dan partial failure tetap menggunakan
 mock; tidak ada fault injection pada production. Tidak ada jaminan exactly-once
 impor lintas proses, snapshot atomik, atau pembuktian persetujuan manusia oleh
-flag `confirmed` sendiri. Interaksi UI VS Code dan OS/runtime lain belum diuji.
+flag `confirmed` sendiri. Interaksi UI VS Code serta OS/runtime di luar lingkup
+verifikasi tersebut belum diuji.
 URL internal dan token tidak disertakan dalam laporan.
 
 Matriks FR-01–FR-13/NFR-01–NFR-08, perubahan review, dan bukti akhir tersedia pada
@@ -490,3 +520,57 @@ Matriks FR-01–FR-13/NFR-01–NFR-08, perubahan review, dan bukti akhir tersedi
 Tidak ada commit, push, publish, deployment atau perubahan issue existing.
 Write aktual dibatasi ke tiga issue sintetis dan update yang telah disetujui;
 tidak ada izin umum mengulang run atau mengimpor checklist pengguna.
+
+## GitHub Actions dan release
+
+[CI](.github/workflows/ci.yml) berjalan pada push dan pull request dengan matriks
+Python **3.12, 3.13, dan 3.14** di Ubuntu 24.04. Official `astral-sh/setup-uv`
+memasang uv 0.14.0 dan memilih interpreter tiap job, mengalahkan pin lokal
+`.python-version`. Setiap job memasang dependency dengan `uv sync --locked`,
+menjalankan seluruh automated test menggunakan mock, membangun wheel/sdist,
+dan memverifikasi instalasi kedua artefak melalui discovery/workflow MCP mock.
+Distribusi Python 3.14 disimpan sebagai artifact `ci-dist` selama tujuh hari.
+
+[Pemeriksaan distribusi](tests/verify_distribution.py) mencocokkan nama/versi,
+Requires-Python, entry point, source runtime dan lockfile. Arsip dengan path
+rahasia/cache, traversal, symlink atau credential pada `.env.example` ditolak.
+Workflow tidak memuat `.env`, tidak memakai secret GitLab, dan tidak menjalankan
+harness integrasi GitLab aktual. Actions dipin ke commit SHA rilis stabil;
+tidak ada dependency aplikasi tambahan.
+
+[Release](.github/workflows/release.yml) dipicu hanya oleh push tag `v*`:
+
+1. Perbarui `[project].version` pada `pyproject.toml` dan sinkronkan `uv.lock`
+   menggunakan `uv lock`. Review perubahan dan pastikan CI lulus.
+2. Tag harus persis `v` diikuti versi package, misalnya `v0.1.0` untuk metadata
+   `0.1.0`. Validasi lokal sebelum meminta persetujuan tag:
+
+   ```sh
+   uv build --no-sources
+   uv run --locked python tests/verify_distribution.py --tag v0.1.0
+   ```
+
+3. Setelah commit/push serta pembuatan/push tag disetujui maintainer, buat tag
+   pada commit yang hendak dirilis dan push tag tersebut. Menyusun workflow
+   ini tidak membuat tag atau mempublikasikan release.
+4. Workflow mengulang pengujian dan verifikasi distribusi pada ketiga versi
+   Python. Ketidaksesuaian tag dengan metadata project/wheel/sdist menggagalkan
+   release. Hanya setelah semua job lulus, job publish mengunduh artifact
+   Python 3.14 yang sudah diuji dan mengunggah wheel/sdist ke GitHub Release.
+
+CI dan job verifikasi release hanya memiliki `contents: read`. Hanya job
+publish memiliki `contents: write`; job tersebut tidak checkout/menjalankan
+source aplikasi. GitHub CLI memakai token otomatis GitHub hanya pada langkah
+publikasi, dengan `--verify-tag`, sehingga tag harus sudah ada. Release yang
+sudah ada tidak ditimpa otomatis. Tidak ada publish ke PyPI, PAT tambahan,
+credential GitLab, atau pengujian terhadap GitLab aktual.
+
+Badge dan eksekusi workflow GitHub baru aktif setelah perubahan ini disetujui
+dan dipush. Release/tag belum dibuat dalam pengerjaan konfigurasi CI ini.
+
+Validasi lokal konfigurasi CI: **460 test lulus pada masing-masing Python
+3.12.16, 3.13.18 dan 3.14.6**, termasuk 18 kasus pemeriksaan distribusi. Setiap
+runtime juga lulus 13 test MCP setelah pemasangan wheel dan 13 setelah sdist
+(subset suite yang sama). Kedua workflow lolos actionlint 1.7.12. Ini bukti
+lokal macOS arm64; eksekusi runner GitHub Ubuntu dan publikasi Release belum
+dijalankan karena perubahan belum dipush dan belum ada tag release.
